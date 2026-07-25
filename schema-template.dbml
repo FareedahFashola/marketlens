@@ -1,0 +1,9 @@
+// MarketLens Schema v1.0
+// Placeholder template
+
+Table users {
+  id uuid [pk]
+  email varchar [unique]
+  password_hash varchar
+  display_name varchar
+}
