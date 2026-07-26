@@ -1,0 +1,367 @@
+///////////////////////////////////////////////////////
+// MarketLens Database Schema v1.0
+///////////////////////////////////////////////////////
+
+///////////////////////////////////////////////////////
+// ENUMS
+///////////////////////////////////////////////////////
+
+Enum experience_level {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+Enum learning_goal {
+  BUILD_WEALTH
+  RETIREMENT
+  PASSIVE_INCOME
+  GENERAL_KNOWLEDGE
+}
+
+Enum learning_style {
+  READING
+  VISUAL
+  INTERACTIVE
+}
+
+Enum asset_type {
+  STOCK
+  ETF
+  INDEX
+  MUTUAL_FUND
+  COMMODITY
+  CRYPTO
+}
+
+Enum content_type {
+  TEXT
+  IMAGE
+  VIDEO
+  INTERACTIVE
+}
+
+Enum creator_type {
+  SYSTEM
+  USER
+}
+
+Enum investment_frequency {
+  ONE_OFF
+  WEEKLY
+  MONTHLY
+  QUARTERLY
+  YEARLY
+}
+
+Enum conversation_type {
+  GENERAL
+  LESSON
+  ASSET
+  SCENARIO
+}
+
+Enum message_role {
+  USER
+  ASSISTANT
+}
+
+///////////////////////////////////////////////////////
+// USERS
+///////////////////////////////////////////////////////
+
+Table users {
+  id uuid [pk]
+
+  email varchar(255) [not null, unique]
+  password_hash varchar(255) [not null]
+
+  display_name varchar(100) [not null]
+  avatar_url varchar(500)
+
+  experience_level experience_level [not null]
+  learning_goal learning_goal [not null]
+  learning_style learning_style [not null]
+
+  completed_onboarding boolean [not null, default: false]
+  is_active boolean [not null, default: true]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+  last_login_at timestamptz
+}
+
+///////////////////////////////////////////////////////
+// ASSETS
+///////////////////////////////////////////////////////
+
+Table assets {
+  id uuid [pk]
+
+  ticker varchar(20) [not null, unique]
+  name varchar(150) [not null]
+
+  asset_type asset_type [not null]
+
+  exchange varchar(50)
+  currency varchar(10)
+
+  sector varchar(100)
+  industry varchar(100)
+
+  description text
+
+  logo_url varchar(500)
+
+  is_active boolean [not null, default: true]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+///////////////////////////////////////////////////////
+// LEARNING
+///////////////////////////////////////////////////////
+
+Table topics {
+  id uuid [pk]
+
+  title varchar(100) [not null]
+  slug varchar(100) [not null, unique]
+
+  description text
+
+  display_order int [not null]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table modules {
+  id uuid [pk]
+
+  topic_id uuid [not null, ref: > topics.id]
+
+  title varchar(100) [not null]
+  slug varchar(100) [not null, unique]
+
+  description text
+
+  display_order int [not null]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table lessons {
+  id uuid [pk]
+
+  module_id uuid [not null, ref: > modules.id]
+
+  title varchar(150) [not null]
+  slug varchar(150) [not null, unique]
+
+  description text
+
+  estimated_minutes int
+
+  display_order int [not null]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table lesson_sections {
+  id uuid [pk]
+
+  lesson_id uuid [not null, ref: > lessons.id]
+
+  heading varchar(150) [not null]
+
+  content text [not null]
+
+  content_type content_type [not null]
+
+  image_url varchar(500)
+
+  estimated_minutes int
+
+  display_order int [not null]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table lesson_section_progress {
+  user_id uuid [not null, ref: > users.id]
+  lesson_section_id uuid [not null, ref: > lesson_sections.id]
+
+  completed boolean [not null, default: false]
+
+  completed_at timestamptz
+
+  indexes {
+    (user_id, lesson_section_id) [pk]
+  }
+}
+
+Table quizzes {
+  id uuid [pk]
+
+  lesson_id uuid [not null, unique, ref: > lessons.id]
+
+  title varchar(150) [not null]
+
+  pass_mark int [not null]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table quiz_questions {
+  id uuid [pk]
+
+  quiz_id uuid [not null, ref: > quizzes.id]
+
+  question_text text [not null]
+
+  option_a text [not null]
+  option_b text [not null]
+  option_c text [not null]
+  option_d text [not null]
+
+  correct_answer varchar(1) [not null]
+
+  explanation text
+
+  display_order int [not null]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table quiz_attempts {
+  id uuid [pk]
+
+  user_id uuid [not null, ref: > users.id]
+  quiz_id uuid [not null, ref: > quizzes.id]
+
+  score int [not null]
+  total_questions int [not null]
+  percentage decimal(5,2) [not null]
+
+  passed boolean [not null]
+
+  completed_at timestamptz [not null]
+}
+///////////////////////////////////////////////////////
+// WATCHLISTS
+///////////////////////////////////////////////////////
+
+Table watchlists {
+  id uuid [pk]
+
+  user_id uuid [not null, ref: > users.id]
+
+  name varchar(100) [not null]
+  description text
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table watchlist_assets {
+  watchlist_id uuid [not null, ref: > watchlists.id]
+  asset_id uuid [not null, ref: > assets.id]
+
+  notes text
+
+  added_at timestamptz [not null]
+
+  indexes {
+    (watchlist_id, asset_id) [pk]
+  }
+}
+
+///////////////////////////////////////////////////////
+// SCENARIOS
+///////////////////////////////////////////////////////
+
+Table scenarios {
+  id uuid [pk]
+
+  title varchar(150) [not null]
+  description text
+
+  category varchar(100)
+
+  creator_type creator_type [not null]
+  creator_user_id uuid [ref: > users.id]
+
+  start_date date
+  end_date date
+
+  is_public boolean [not null, default: true]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table scenario_runs {
+  id uuid [pk]
+
+  user_id uuid [not null, ref: > users.id]
+  scenario_id uuid [not null, ref: > scenarios.id]
+  asset_id uuid [not null, ref: > assets.id]
+
+  title varchar(150)
+
+  investment_amount decimal(12,2) [not null]
+  investment_frequency investment_frequency [not null]
+
+  start_date date [not null]
+  end_date date [not null]
+
+  custom_prompt text
+
+  ai_summary text
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+///////////////////////////////////////////////////////
+// AI CONVERSATIONS
+///////////////////////////////////////////////////////
+
+Table conversations {
+  id uuid [pk]
+
+  user_id uuid [not null, ref: > users.id]
+
+  reference_type conversation_type [not null]
+
+  lesson_id uuid [ref: > lessons.id]
+  asset_id uuid [ref: > assets.id]
+  scenario_run_id uuid [ref: > scenario_runs.id]
+
+  title varchar(150)
+
+  is_archived boolean [not null, default: false]
+
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+}
+
+Table conversation_messages {
+  id uuid [pk]
+
+  conversation_id uuid [not null, ref: > conversations.id]
+
+  role message_role [not null]
+
+  content text [not null]
+
+  created_at timestamptz [not null]
+}
+
